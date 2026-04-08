@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FitScheduler</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;color:#1a1a1a;background:#f5f5f3}
+.app{max-width:960px;margin:0 auto;padding:1.5rem 1rem}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem}
+.header h1{font-size:20px;font-weight:600;color:#1a1a1a}
+.header h1 span{color:#1D9E75}
+.tabs{display:flex;gap:4px;background:#ededea;border-radius:10px;padding:4px;margin-bottom:1.5rem}
+.tab{flex:1;padding:9px 12px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:14px;color:#666;font-family:inherit;transition:all .15s}
+.tab.active{background:#fff;color:#1a1a1a;font-weight:500;box-shadow:0 1px 3px rgba(0,0,0,0.08)}
+.section{display:none}
+.section.active{display:block}
+.card{background:#fff;border:0.5px solid #e0e0db;border-radius:14px;padding:1.25rem;margin-bottom:1rem}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:1rem}
+.metric{background:#f5f5f3;border-radius:10px;padding:1rem;text-align:center}
+.metric .val{font-size:26px;font-weight:600;margin-top:4px;color:#1a1a1a}
+.metric .lbl{font-size:13px;color:#888}
+label{display:block;font-size:13px;color:#666;margin-bottom:4px;margin-top:12px}
+label:first-child{margin-top:0}
+input,select,textarea{width:100%;padding:9px 11px;border:0.5px solid #ccc;border-radius:8px;font-size:14px;font-family:inherit;background:#fff;color:#1a1a1a;outline:none}
+input:focus,select:focus,textarea:focus{border-color:#1D9E75;box-shadow:0 0 0 3px rgba(29,158,117,0.1)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:0.5px solid #ccc;border-radius:8px;background:#fff;cursor:pointer;font-size:14px;font-family:inherit;color:#1a1a1a;transition:all .15s}
+.btn:hover{background:#f5f5f3}
+.btn.primary{background:#1D9E75;border-color:#0F6E56;color:#fff}
+.btn.primary:hover{background:#0F6E56}
+.btn.wa{background:#25D366;border-color:#128C7E;color:#fff}
+.btn.wa:hover{background:#128C7E}
+.btn.danger{color:#A32D2D;border-color:#f0c0b0}
+.btn.danger:hover{background:#fff5f3}
+.btn.sm{padding:5px 10px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:#888;font-weight:500;padding:8px 0;border-bottom:0.5px solid #eee}
+td{padding:11px 0;border-bottom:0.5px solid #f0f0ee;vertical-align:middle}
+td:last-child{text-align:right}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:500}
+.badge.confirmed,.badge.active{background:#EAF3DE;color:#3B6D11}
+.badge.pending{background:#FAEEDA;color:#854F0B}
+.badge.canceled{background:#FCEBEB;color:#A32D2D}
+.avatar{width:34px;height:34px;border-radius:50%;background:#E6F1FB;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#185FA5;flex-shrink:0}
+.client-row{display:flex;align-items:center;gap:10px}
+.row-actions{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.section-title{font-size:16px;font-weight:600;margin-bottom:1rem;color:#1a1a1a}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.msg-preview{background:#f0fdf4;border-radius:8px;padding:12px;font-size:14px;line-height:1.7;border-left:3px solid #25D366;margin-top:8px;white-space:pre-line;color:#1a1a1a}
+.toast{position:fixed;bottom:24px;right:24px;background:#1D9E75;color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;z-index:999;display:none;box-shadow:0 4px 12px rgba(0,0,0,0.15)}
+.toast.error{background:#A32D2D}
+.empty{color:#aaa;padding:1.5rem 0;font-size:14px}
+.loading{color:#aaa;padding:1rem 0;font-size:14px}
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:14px;padding:1.5rem;width:90%;max-width:460px;box-shadow:0 20px 60px rgba(0,0,0,0.2)}
+.modal h2{font-size:18px;font-weight:600;margin-bottom:1.25rem}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:1.25rem}
+@media(max-width:600px){.grid3{grid-template-columns:1fr 1fr}.form-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>Fit<span>Scheduler</span></h1>
+    <button class="btn primary" onclick="openModal('add-client')">+ Client nou</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('dashboard')">Panou</button>
+    <button class="tab" onclick="switchTab('clients')">Clienți</button>
+    <button class="tab" onclick="switchTab('schedule')">Programări</button>
+    <button class="tab" onclick="switchTab('reminders')">Remindere</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="section active">
+    <div class="grid3">
+      <div class="metric"><div class="lbl">Clienți activi</div><div class="val" id="m-clients">—</div></div>
+      <div class="metric"><div class="lbl">Antrenamente azi</div><div class="val" id="m-today">—</div></div>
+      <div class="metric"><div class="lbl">Remindere trimise</div><div class="val" id="m-sent">—</div></div>
+    </div>
+    <div class="card">
+      <div class="section-title">Antrenamente de azi</div>
+      <table><thead><tr><th>Client</th><th>Ora</th><th>Tip</th><th>Status</th><th></th></tr></thead>
+      <tbody id="today-list"><tr><td colspan="5" class="loading">Se încarcă...</td></tr></tbody></table>
+    </div>
+  </div>
+
+  <!-- CLIENTI -->
+  <div id="clients" class="section">
+    <div class="card">
+      <div class="section-title">Listă clienți</div>
+      <table><thead><tr><th>Nume</th><th>Telefon</th><th>Tip</th><th>Status</th><th></th></tr></thead>
+      <tbody id="clients-list"><tr><td colspan="5" class="loading">Se încarcă...</td></tr></tbody></table>
+    </div>
+  </div>
+
+  <!-- PROGRAMARI -->
+  <div id="schedule" class="section">
+    <div class="card">
+      <div class="section-title">Programare nouă</div>
+      <div class="form-row">
+        <div><label>Client</label><select id="sch-client"></select></div>
+        <div><label>Data</label><input type="date" id="sch-date"></div>
+      </div>
+      <div class="form-row" style="margin-top:8px">
+        <div><label>Ora</label><input type="time" id="sch-time" value="10:00"></div>
+        <div><label>Tip antrenament</label>
+          <select id="sch-type">
+            <option>Fitness general</option><option>Cardio</option><option>Forță</option>
+            <option>Yoga</option><option>HIIT</option><option>Pilates</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn primary" style="margin-top:12px" onclick="addSchedule()">Salvează programarea</button>
+    </div>
+    <div class="card">
+      <div class="section-title">Toate programările</div>
+      <table><thead><tr><th>Client</th><th>Data & Ora</th><th>Tip</th><th>Status</th><th></th></tr></thead>
+      <tbody id="schedule-list"></tbody></table>
+    </div>
+  </div>
+
+  <!-- REMINDERE -->
+  <div id="reminders" class="section">
+    <div class="card">
+      <div class="section-title">Template mesaj WhatsApp</div>
+      <label>Folosește: {NUME}, {ORA}, {DATA}, {TIP}</label>
+      <textarea id="msg-template" rows="5">Bună ziua, {NUME}! 👋
+
+Îți reamintim că ai antrenament de {TIP} programat pe {DATA} la ora {ORA}.
+
+Dacă dorești să anulezi sau să reprogramezi, răspunde cu:
+❌ ANULARE
+📅 REPROGRAMARE
+
+Te așteptăm!</textarea>
+      <div style="margin-top:10px;font-size:13px;color:#888;margin-bottom:4px">Previzualizare:</div>
+      <div class="msg-preview" id="msg-preview"></div>
+      <button class="btn" style="margin-top:10px" onclick="updatePreview()">Actualizează previzualizare</button>
+    </div>
+    <div class="card">
+      <div class="section-title">Trimite remindere manuale</div>
+      <table><thead><tr><th>Client</th><th>Data & Ora</th><th>Tip</th><th></th></tr></thead>
+      <tbody id="reminder-list"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CLIENT NOU -->
+<div class="overlay" id="modal-add-client">
+  <div class="modal">
+    <h2>Client nou</h2>
+    <div class="form-row">
+      <div><label>Prenume & Nume</label><input id="c-name" placeholder="Ion Popescu"></div>
+      <div><label>Telefon WhatsApp</label><input id="c-phone" placeholder="07xx xxx xxx"></div>
+    </div>
+    <div style="margin-top:8px"><label>Tip antrenament</label>
+      <select id="c-type">
+        <option>Fitness general</option><option>Cardio</option><option>Forță</option>
+        <option>Yoga</option><option>HIIT</option><option>Pilates</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('add-client')">Anulează</button>
+      <button class="btn primary" onclick="saveClient()">Salvează</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';
+
+let allClients = [];
+let allSchedules = [];
+
+function fmtDate(s) {
+  if (!s) return '';
+  const d = new Date(s);
+  return d.toLocaleDateString('ro-RO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+function fmtTime(t) { return t ? t.slice(0, 5) : ''; }
+function initials(n) { return (n || '').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2); }
+
+async function apiFetch(url, opts = {}) {
+  const res = await fetch(API + url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+function showToast(msg, err = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (err ? ' error' : '');
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2800);
+}
+
+function openModal(id) { document.getElementById('modal-' + id).classList.add('open'); }
+function closeModal(id) { document.getElementById('modal-' + id).classList.remove('open'); }
+
+function switchTab(t) {
+  document.querySelectorAll('.tab').forEach((el, i) => {
+    el.classList.toggle('active', ['dashboard', 'clients', 'schedule', 'reminders'][i] === t);
+  });
+  document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+  document.getElementById(t).classList.add('active');
+  if (t === 'dashboard') loadDashboard();
+  if (t === 'clients') loadClients();
+  if (t === 'schedule') loadScheduleTab();
+  if (t === 'reminders') loadReminders();
+}
+
+async function loadDashboard() {
+  try {
+    const [clients, today, stats] = await Promise.all([
+      apiFetch('/api/clients'),
+      apiFetch('/api/schedules/today'),
+      apiFetch('/api/reminders/stats')
+    ]);
+    allClients = clients;
+    document.getElementById('m-clients').textContent = clients.filter(c => c.status === 'active').length;
+    document.getElementById('m-today').textContent = today.length;
+    document.getElementById('m-sent').textContent = stats.total;
+
+    const tbody = document.getElementById('today-list');
+    if (today.length === 0) { tbody.innerHTML = '<tr><td colspan="5" class="empty">Nicio programare pentru azi.</td></tr>'; return; }
+    tbody.innerHTML = today.map(s => `
+      <tr>
+        <td><div class="client-row"><div class="avatar">${initials(s.client_name)}</div><span>${s.client_name}</span></div></td>
+        <td><strong>${fmtTime(s.time)}</strong></td>
+        <td>${s.type}</td>
+        <td><span class="badge ${s.status}">${statusLabel(s.status)}</span></td>
+        <td><div class="row-actions">
+          <button class="btn sm wa" onclick="sendReminder(${s.id})">WA</button>
+          <button class="btn sm danger" onclick="cancelSched(${s.id})">Anulare</button>
+        </div></td>
+      </tr>`).join('');
+  } catch (e) { showToast('Eroare la încărcare: ' + e.message, true); }
+}
+
+async function loadClients() {
+  try {
+    allClients = await apiFetch('/api/clients');
+    allSchedules = await apiFetch('/api/schedules');
+    const tbody = document.getElementById('clients-list');
+    if (allClients.length === 0) { tbody.innerHTML = '<tr><td colspan="5" class="empty">Niciun client adăugat.</td></tr>'; return; }
+    tbody.innerHTML = allClients.map(c => {
+      const next = allSchedules.filter(s => s.client_id === c.id && s.status === 'confirmed' && s.date >= new Date().toISOString().split('T')[0]).sort((a, b) => a.date.localeCompare(b.date))[0];
+      return `<tr>
+        <td><div class="client-row"><div class="avatar">${initials(c.name)}</div><div>
+          <div>${c.name}</div>
+        </div></div></td>
+        <td>${c.phone}</td>
+        <td>${c.type}</td>
+        <td><span class="badge ${c.status}">${c.status === 'active' ? 'Activ' : 'Inactiv'}</span></td>
+        <td><div class="row-actions">
+          <button class="btn sm danger" onclick="deleteClient(${c.id})">Șterge</button>
+        </div></td>
+      </tr>`;
+    }).join('');
+  } catch (e) { showToast('Eroare: ' + e.message, true); }
+}
+
+async function loadScheduleTab() {
+  allClients = await apiFetch('/api/clients');
+  const sel = document.getElementById('sch-client');
+  sel.innerHTML = allClients.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  document.getElementById('sch-date').value = new Date().toISOString().split('T')[0];
+  loadSchedules();
+}
+
+async function loadSchedules() {
+  try {
+    allSchedules = await apiFetch('/api/schedules');
+    const tbody = document.getElementById('schedule-list');
+    if (allSchedules.length === 0) { tbody.innerHTML = '<tr><td colspan="5" class="empty">Nicio programare.</td></tr>'; return; }
+    tbody.innerHTML = allSchedules.map(s => `
+      <tr>
+        <td><div class="client-row"><div class="avatar">${initials(s.client_name)}</div><span>${s.client_name}</span></div></td>
+        <td>${fmtDate(s.date)} <strong>${fmtTime(s.time)}</strong></td>
+        <td>${s.type}</td>
+        <td><span class="badge ${s.status}">${statusLabel(s.status)}</span></td>
+        <td><div class="row-actions">
+          <button class="btn sm wa" onclick="sendReminder(${s.id})">WA</button>
+          <button class="btn sm danger" onclick="cancelSched(${s.id})">Anulare</button>
+        </div></td>
+      </tr>`).join('');
+  } catch (e) { showToast('Eroare: ' + e.message, true); }
+}
+
+async function loadReminders() {
+  try {
+    allSchedules = await apiFetch('/api/schedules');
+    updatePreview();
+    const upcoming = allSchedules.filter(s => s.status !== 'canceled');
+    const tbody = document.getElementById('reminder-list');
+    if (upcoming.length === 0) { tbody.innerHTML = '<tr><td colspan="4" class="empty">Nicio programare activă.</td></tr>'; return; }
+    tbody.innerHTML = upcoming.map(s => `
+      <tr>
+        <td><div class="client-row"><div class="avatar">${initials(s.client_name)}</div><div>
+          <div>${s.client_name}</div>
+          <div style="font-size:12px;color:#888">${s.client_phone}</div>
+        </div></div></td>
+        <td>${fmtDate(s.date)} <strong>${fmtTime(s.time)}</strong></td>
+        <td>${s.type}</td>
+        <td><button class="btn wa sm" onclick="sendReminder(${s.id})">Trimite WA ↗</button></td>
+      </tr>`).join('');
+  } catch (e) { showToast('Eroare: ' + e.message, true); }
+}
+
+function updatePreview() {
+  const tmpl = document.getElementById('msg-template').value;
+  const preview = tmpl
+    .replace(/{NUME}/g, 'Ion Popescu')
+    .replace(/{ORA}/g, '10:00')
+    .replace(/{DATA}/g, new Date().toLocaleDateString('ro-RO'))
+    .replace(/{TIP}/g, 'Fitness general');
+  document.getElementById('msg-preview').textContent = preview;
+}
+
+function statusLabel(s) {
+  return s === 'confirmed' ? 'Confirmat' : s === 'canceled' ? 'Anulat' : 'Așteptare';
+}
+
+async function saveClient() {
+  const name = document.getElementById('c-name').value.trim();
+  const phone = document.getElementById('c-phone').value.trim();
+  const type = document.getElementById('c-type').value;
+  if (!name || !phone) { showToast('Completează numele și telefonul', true); return; }
+  try {
+    await apiFetch('/api/clients', { method: 'POST', body: JSON.stringify({ name, phone, type }) });
+    closeModal('add-client');
+    document.getElementById('c-name').value = '';
+    document.getElementById('c-phone').value = '';
+    showToast('Client adăugat!');
+    loadClients();
+  } catch (e) { showToast('Eroare: ' + e.message, true); }
+}
+
+async function deleteClient(id) {
+  if (!confirm('Ștergi clientul? Se vor șterge și programările sale.')) return;
+  try {
+    await apiFetch('/api/clients/' + id, { method: 'DELETE' });
+    showToast('Client șters');
+    loadClients();
+  } catch (e) { showToast('Eroare: ' + e.message, true); }
+}
+
+async function addSchedule() {
+  const client_id = document.getElementById('sch-client').value;
+  const date = document.getElementById('sch-date').value;
+  const time = document.getElementById('sch-time').value;
+  const type = document.getElementById('sch-type').value;
+  if (!date || !time || !client_id) { showToast('Completează toate câmpurile', true); return; }
+  try {
+    await apiFetch('/api/schedules', { method: 'POST', body: JSON.stringify({ client_id, date, time, type }) });
+    showToast('Programare salvată!');
+    loadSchedules();
+  } catch (e) { showToast('Eroare: ' + e.message, true); }
+}
+
+async function cancelSched(id) {
+  try {
+    await apiFetch('/api/schedules/' + id, { method: 'PUT', body: JSON.stringify({ status: 'canceled' }) });
+    showToast('Programare anulată');
+    loadDashboard();
+    loadSchedules();
+  } catch (e) { showToast('Eroare: ' + e.message, true); }
+}
+
+async function sendReminder(schedId) {
+  const template = document.getElementById('msg-template') ? document.getElementById('msg-template').value : null;
+  try {
+    const result = await apiFetch('/api/reminders/send/' + schedId, {
+      method: 'POST',
+      body: JSON.stringify({ template })
+    });
+    showToast('Mesaj trimis pe WhatsApp!');
+  } catch (e) {
+    showToast('Eroare trimitere: ' + e.message, true);
+  }
+}
+
+// Inițializare
+loadDashboard();
+document.getElementById('msg-template').addEventListener('input', updatePreview);
+</script>
+</body>
+</html>
